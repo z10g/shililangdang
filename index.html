@@ -253,7 +253,7 @@ var DRAWN = ['D','F','C','E','A'];
 var OPEN = [[120.102977, 30.219296], [120.102577, 30.219226], [120.101738, 30.218876], [120.101138, 30.218416], [120.100638, 30.218146], [120.100468, 30.218196], [120.100209, 30.217886], [120.100109, 30.217306], [120.099579, 30.216876], [120.099359, 30.216585], [120.098819, 30.216195], [120.09866, 30.216175], [120.09866, 30.216085], [120.09843, 30.215865], [120.09822, 30.215345], [120.09805, 30.215225], [120.09795, 30.215055], [120.09784, 30.215125], [120.0977, 30.215045], [120.09777, 30.214615], [120.09796, 30.214455], [120.09816, 30.214075], [120.09836, 30.213995], [120.098609, 30.214005], [120.098739, 30.213735], [120.098619, 30.213535], [120.09819, 30.213105], [120.09775, 30.212865], [120.09819, 30.213105], [120.098659, 30.213585], [120.098729, 30.213795], [120.098659, 30.213585], [120.09819, 30.213105], [120.09771, 30.212815], [120.0975, 30.212225], [120.09747, 30.210745], [120.09756, 30.210485], [120.09776, 30.210205], [120.09779, 30.209685], [120.097979, 30.209355], [120.098539, 30.209105], [120.098929, 30.208765], [120.099288, 30.208305], [120.099468, 30.208185], [120.099558, 30.207905], [120.100148, 30.207345], [120.100268, 30.206995], [120.100228, 30.206785], [120.099918, 30.206485], [120.099878, 30.206145], [120.099698, 30.205905], [120.099098, 30.205745], [120.098928, 30.205755], [120.098779, 30.205615], [120.098819, 30.205415], [120.098998, 30.205135], [120.098938, 30.204725], [120.098489, 30.204205], [120.098189, 30.204115], [120.098039, 30.204004], [120.097979, 30.203874], [120.097979, 30.203784], [120.098249, 30.203564], [120.098289, 30.203414], [120.098299, 30.203094], [120.098219, 30.202834], [120.098069, 30.202764], [120.097939, 30.202534], [120.097499, 30.202434], [120.097319, 30.202074], [120.097159, 30.201974], [120.097179, 30.201734], [120.097029, 30.201464], [120.097039, 30.201284], [120.097419, 30.200864], [120.097439, 30.200484], [120.097319, 30.200204], [120.097349, 30.200124], [120.097599, 30.199864], [120.097869, 30.199724], [120.098238, 30.199354], [120.098538, 30.199164], [120.098428, 30.198724], [120.098608, 30.198134], [120.099178, 30.197074], [120.099497, 30.196824], [120.099707, 30.196524], [120.099687, 30.196084], [120.099757, 30.195954]];                  // 龙井村—五云山 脊线（最开阔段）
 
 var CENTER = [120.10509, 30.21219];
-var map = null, lines = {}, MAP_OK = false;
+var map = null, lines = {}, MAP_OK = false, openBand = null, openMark = null;
 
 // 高德引擎在微信内置浏览器 / 无网环境可能整体失效，失败就退到内嵌静态图
 function initLive(){
@@ -262,11 +262,11 @@ if (typeof AMap === 'undefined') throw new Error('AMap unavailable');
 map = new AMap.Map('map', {zoom:14, center:[CENTER[0], CENTER[1]], resizeEnable:true});
 try { map.addControl(new AMap.Scale({position:'RB'})); } catch(e) {}
 
-new AMap.Polyline({path:OPEN.map(function(p){ return [p[0], p[1]]; }), map:map, zIndex:55,
+openBand = new AMap.Polyline({path:OPEN.map(function(p){ return [p[0], p[1]]; }), map:map, zIndex:55,
   strokeColor:'#f59e0b', strokeWeight:20, strokeOpacity:.30, lineJoin:'round', lineCap:'round',
   bubble:false, clickable:false});
 var om = OPEN[Math.floor(OPEN.length * .55)];
-new AMap.Marker({map:map, position:[om[0], om[1]], zIndex:92, bubble:false, offset:new AMap.Pixel(20,-18),
+openMark = new AMap.Marker({map:map, position:[om[0], om[1]], zIndex:92, bubble:false, offset:new AMap.Pixel(20,-18),
   content:'<div class="openchip">最开阔段</div>'});
 
 DRAWN.forEach(function(id){
@@ -313,6 +313,11 @@ var touched = false;      // 用户一旦点过，就不再自动复位视角
 
 function drawnOf(id){ return TARGET[id] || id; }
 
+function openVisible(){
+  var t = sel ? drawnOf(sel) : null;
+  return !t || t === 'A';        // 只在没选线、或看的就是 A 时保留“最开阔段”标注
+}
+
 function paintSmap(){
   var target = sel ? drawnOf(sel) : null;
   document.querySelectorAll('.smap .rt').forEach(function(g){
@@ -320,6 +325,8 @@ function paintSmap(){
     g.classList.toggle('off', !!hidden[id]);
     g.classList.toggle('dim', !!target && target !== id);
   });
+  var vis = openVisible() ? '' : 'none';
+  document.querySelectorAll('.smap .openband, .smap .openlbl').forEach(function(e){ e.style.display = vis; });
 }
 
 function showStatic(){
@@ -373,6 +380,8 @@ function svgHome(){
 function paint(){
   var target = sel ? drawnOf(sel) : null;
   paintSmap();
+  if (openBand) { if (openVisible()) { openBand.show(); } else { openBand.hide(); } }
+  if (openMark) { if (openVisible()) { openMark.show(); } else { openMark.hide(); } }
   Object.keys(lines).forEach(function(id){
     var pair = lines[id];
     if (hidden[id]) { pair[0].hide(); pair[1].hide(); return; }
